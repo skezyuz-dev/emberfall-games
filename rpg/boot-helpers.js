@@ -1,0 +1,7 @@
+window.errs=[];addEventListener('error',e=>errs.push(e.message+' '+e.lineno));addEventListener('unhandledrejection',e=>errs.push(''+e.reason));
+window.zz=ms=>new Promise(r=>setTimeout(r,ms));
+window.tap=async(c='KeyE',ms=30)=>{const el=document.activeElement||document.body;for(const t of['keydown','keyup']){el.dispatchEvent(new KeyboardEvent(t,{code:c,key:c==='KeyE'?'e':c,bubbles:true,cancelable:true}));await zz(ms);}};
+window.said=[];window.choose=()=>0;
+window.go=async(stop,maxMs=25000)=>{const t=performance.now();while(!stop()&&performance.now()-t<maxMs){if(GAME.mode==='battle')GAME.S.hp=GAME.S.maxHp;const d=document.querySelector('#dlg'),ps=[...document.querySelectorAll('#picks button')];if(!d.hidden&&ps.length&&GAME.mode!=='battle'){const T=ps.map(b=>b.textContent),i=choose(T);said.push(T.join(' / '));ps[Math.min(i,T.length-1)].click();}else await tap();await zz(40);}return stop();};
+window.begin=async()=>{localStorage.removeItem('emberfall_lamp_save_v1');[...document.querySelectorAll('button')].find(b=>b.textContent==='New game').click();await zz(400);const y=document.querySelector('#over:not([hidden]) button');if(y)y.click();await go(()=>GAME.mode==='world',20000);Object.assign(GAME.S,{atk:300,maxHp:400,hp:400,def:20});return GAME.mode;};
+window.hit=async key=>{for(const m in MAPS){const T=(MAPS[m].triggers||[]).find(t=>t.key===key);if(T){GAME.travel(m,T.x+(T.w>>1),T.y+((T.h||1)>>1),'up');await zz(1500);return m;}}};

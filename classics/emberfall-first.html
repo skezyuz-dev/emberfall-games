@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emberfall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#14100d;
+  --panel:#1f1813;
+  --panel2:#292019;
+  --edge:#3d2f22;
+  --ink:#e9dcc6;
+  --ink-dim:#a3937c;
+  --ember:#e8763a;
+  --ember-hot:#f5a623;
+  --blood:#c0392b;
+  --good:#7fb069;
+  --hp-bg:#3a2419;
+  --serif:Georgia,'Times New Roman',serif;
+}
+@media (prefers-color-scheme: dark){ :root{ --bg:#14100d; } }
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--serif);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  background-image:radial-gradient(ellipse 120% 60% at 50% -10%, rgba(232,118,58,.10), transparent 60%);
+}
+#game{
+  width:100%;
+  max-width:540px;
+  min-height:calc(100vh - 32px);
+  min-height:min(720px, calc(100vh - 32px));
+  background:var(--panel);
+  border:1px solid var(--edge);
+  border-radius:14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.04);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  position:relative;
+}
+
+/* ---------- screens ---------- */
+.screen{
+  flex:1;
+  display:none;
+  flex-direction:column;
+  padding:28px 26px;
+  animation:fadeIn .45s ease;
+}
+.screen.active{display:flex}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- title / story / end screens ---------- */
+.center{align-items:center;justify-content:center;text-align:center;gap:18px}
+h1{
+  font-family:'Cinzel',serif;
+  font-weight:900;
+  font-size:clamp(2.4rem,9vw,3.4rem);
+  letter-spacing:.06em;
+  color:var(--ink);
+  text-shadow:0 0 24px rgba(232,118,58,.45);
+}
+h1 .flame{color:var(--ember)}
+.tagline{color:var(--ink-dim);font-style:italic;font-size:1.02rem}
+.story{
+  color:var(--ink);
+  font-size:1.08rem;
+  line-height:1.75;
+  max-width:40ch;
+  text-align:center;
+}
+.story em{color:var(--ember-hot);font-style:normal}
+.chapter-kicker{
+  font-family:'Cinzel',serif;
+  letter-spacing:.28em;
+  font-size:.72rem;
+  color:var(--ember);
+  text-transform:uppercase;
+}
+h2{font-family:'Cinzel',serif;font-weight:700;font-size:1.6rem}
+
+.btn{
+  font-family:'Cinzel',serif;
+  font-weight:700;
+  font-size:1rem;
+  letter-spacing:.08em;
+  color:#1c130c;
+  background:linear-gradient(180deg,var(--ember-hot),var(--ember));
+  border:none;
+  border-radius:10px;
+  padding:13px 30px;
+  cursor:pointer;
+  transition:transform .12s ease, box-shadow .12s ease, filter .12s;
+  box-shadow:0 4px 14px rgba(232,118,58,.3);
+}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{
+  background:transparent;color:var(--ink-dim);
+  border:1px solid var(--edge);box-shadow:none;
+}
+.btn.ghost:hover{color:var(--ink)}
+
+/* ---------- combat ---------- */
+#combatScreen{padding:0}
+.battlefield{
+  padding:18px 22px 12px;
+  text-align:center;
+  border-bottom:1px solid var(--edge);
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  position:relative;
+}
+.bf-top{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-family:'Cinzel',serif;
+}
+#chapterLabel{font-size:.7rem;letter-spacing:.24em;color:var(--ember);text-transform:uppercase}
+#turnLabel{font-size:.72rem;color:var(--ink-dim);letter-spacing:.1em}
+#enemyName{font-family:'Cinzel',serif;font-weight:700;font-size:1.25rem;margin-top:8px}
+.sprite-wrap{
+  position:relative;
+  height:120px;
+  display:flex;align-items:center;justify-content:center;
+  margin:6px 0 4px;
+}
+#sprite{
+  font-size:5.2rem;
+  line-height:1;
+  filter:drop-shadow(0 0 18px rgba(232,118,58,.35));
+  animation:bob 2.6s ease-in-out infinite;
+  user-select:none;
+}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+#sprite.hurt{animation:shake .4s ease}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-9px)}40%{transform:translateX(8px)}
+  60%{transform:translateX(-5px)}80%{transform:translateX(4px)}
+}
+#sprite.hurt::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle,rgba(255,240,220,.5),transparent 65%);
+  animation:flash .35s ease forwards;pointer-events:none;
+}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+
+.dmg-float{
+  position:absolute;
+  left:50%;top:18%;
+  font-family:'Cinzel',serif;font-weight:900;
+  font-size:1.7rem;
+  pointer-events:none;
+  animation:floatUp 1s ease forwards;
+  text-shadow:0 2px 8px rgba(0,0,0,.7);
+  z-index:5;
+}
+.dmg-float.dealt{color:var(--ember-hot)}
+.dmg-float.taken{color:#ff6b5e}
+.dmg-float.crit{color:#ffd166;font-size:2.1rem}
+.dmg-float.heal{color:var(--good)}
+.dmg-float.info{color:var(--ink);font-size:1.1rem;letter-spacing:.1em}
+@keyframes floatUp{
+  0%{opacity:0;transform:translate(-50%,10px) scale(.7)}
+  20%{opacity:1;transform:translate(-50%,0) scale(1.1)}
+  100%{opacity:0;transform:translate(-50%,-46px) scale(1)}
+}
+
+/* bars */
+.bar-row{margin-top:6px}
+.bar-meta{
+  display:flex;justify-content:space-between;
+  font-size:.8rem;color:var(--ink-dim);
+  font-family:'Cinzel',serif;letter-spacing:.08em;
+  margin-bottom:4px;
+}
+.bar{
+  height:14px;background:var(--hp-bg);
+  border:1px solid var(--edge);border-radius:8px;
+  overflow:hidden;
+}
+.bar > i{
+  display:block;height:100%;
+  background:linear-gradient(90deg,#b3402a,var(--ember));
+  border-radius:7px;
+  transition:width .45s cubic-bezier(.2,.8,.3,1);
+}
+.bar.ally > i{background:linear-gradient(90deg,#4e8a3f,var(--good))}
+.bar.low > i{background:linear-gradient(90deg,#8a2f2f,#c0392b)}
+
+/* log */
+#log{
+  flex:1;
+  min-height:110px;
+  max-height:170px;
+  overflow-y:auto;
+  padding:12px 22px;
+  font-size:.95rem;
+  line-height:1.55;
+  color:var(--ink);
+  scrollbar-width:thin;
+  scrollbar-color:var(--edge) transparent;
+}
+#log p{margin-bottom:6px;animation:fadeIn .3s ease}
+#log p.you{color:var(--ink)}
+#log p.foe{color:#d8b39a}
+#log p.sys{color:var(--ember-hot);font-style:italic}
+#log p.big{color:var(--ember-hot);font-family:'Cinzel',serif;letter-spacing:.04em}
+
+/* player strip + actions */
+.player-strip{
+  padding:10px 22px;
+  border-top:1px solid var(--edge);
+  background:var(--panel2);
+}
+.strip-meta{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-family:'Cinzel',serif;margin-bottom:5px;
+}
+.strip-meta .nm{font-weight:700;font-size:.95rem;letter-spacing:.06em}
+.strip-meta .sub{font-size:.78rem;color:var(--ink-dim)}
+#potionCount{color:var(--good)}
+
+#actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  padding:14px 22px 18px;
+  background:var(--panel2);
+  border-top:1px solid var(--edge);
+}
+.act{
+  font-family:'Cinzel',serif;
+  font-weight:700;
+  font-size:.92rem;
+  letter-spacing:.05em;
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--edge);
+  border-radius:10px;
+  padding:13px 10px;
+  cursor:pointer;
+  transition:border-color .15s, background .15s, transform .1s;
+  position:relative;
+  text-align:left;
+}
+.act small{
+  display:block;
+  font-family:var(--serif);
+  font-weight:400;
+  font-size:.74rem;
+  color:var(--ink-dim);
+  letter-spacing:0;
+  margin-top:2px;
+}
+.act:hover:not(:disabled){border-color:var(--ember);background:#2c2118}
+.act:active:not(:disabled){transform:scale(.98)}
+.act:disabled{opacity:.38;cursor:default}
+.act .cd{
+  position:absolute;top:8px;right:10px;
+  font-size:.72rem;color:var(--ember-hot);
+}
+#actions.busy .act{opacity:.38;pointer-events:none}
+
+/* interlude screen bits */
+.loot{
+  font-size:2.6rem;
+  filter:drop-shadow(0 0 14px rgba(245,166,35,.4));
+}
+.stats{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:12px;width:100%;max-width:360px;margin:6px auto 2px;
+}
+.stat{
+  background:var(--panel2);border:1px solid var(--edge);
+  border-radius:10px;padding:12px 6px;
+}
+.stat b{
+  display:block;font-family:'Cinzel',serif;
+  font-size:1.3rem;color:var(--ember-hot);
+}
+.stat span{font-size:.72rem;color:var(--ink-dim);letter-spacing:.12em;text-transform:uppercase}
+
+#victoryScreen h1{font-size:clamp(2rem,8vw,2.8rem)}
+.dead-glow{text-shadow:0 0 24px rgba(192,57,43,.5)}
+
+@media (max-width:420px){
+  .screen{padding:22px 18px}
+  #sprite{font-size:4.2rem}
+  .sprite-wrap{height:100px}
+  #log{max-height:130px}
+}
+</style>
+</head>
+<body>
+<div id="game">
+
+  <!-- TITLE -->
+  <section class="screen center active" id="titleScreen">
+    <div class="chapter-kicker">A five-minute quest</div>
+    <h1>EMBER<span class="flame">FALL</span></h1>
+    <div class="tagline">The last fire is dying. You are the only one walking toward it.</div>
+    <button class="btn" onclick="startGame()">Begin the Quest</button>
+  </section>
+
+  <!-- INTRO -->
+  <section class="screen center" id="introScreen">
+    <div class="story">
+      The <em>Ashen King</em> has swallowed the last ember of the sun and hidden it
+      behind three gates: the <em>Whispering Woods</em>, the <em>Hollow Deep</em>,
+      and his black citadel.<br><br>
+      You carry a sword, two draughts of ember-salve, and no plan.<br><br>
+      It will have to be enough.
+    </div>
+    <button class="btn" onclick="goChapter(0)">Into the Woods</button>
+  </section>
+
+  <!-- COMBAT -->
+  <section class="screen" id="combatScreen">
+    <div class="battlefield">
+      <div class="bf-top">
+        <span id="chapterLabel">Chapter I — The Whispering Woods</span>
+        <span id="turnLabel">Turn 1</span>
+      </div>
+      <div id="enemyName">Wild Wolf</div>
+      <div class="sprite-wrap" id="spriteWrap">
+        <div id="sprite">🐺</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span id="eHpText">24 / 24</span></div>
+        <div class="bar" id="eBar"><i id="eBarFill" style="width:100%"></i></div>
+      </div>
+    </div>
+
+    <div id="log"></div>
+
+    <div class="player-strip">
+      <div class="strip-meta">
+        <span class="nm">You <span class="sub" id="lvlLabel">— Lv 1</span></span>
+        <span class="sub"><span id="hpText">60 / 60</span> &nbsp;·&nbsp; 🧪 <span id="potionCount">×2</span></span>
+      </div>
+      <div class="bar ally" id="pBar"><i id="pBarFill" style="width:100%"></i></div>
+    </div>
+
+    <div id="actions">
+      <button class="act" id="btnStrike" onclick="playerAct('strike')">⚔ Strike<small>Trust the steel.</small></button>
+      <button class="act" id="btnPower" onclick="playerAct('power')">🔥 Ember Cut<small id="powerSub">A burning slash.</small></button>
+      <button class="act" id="btnGuard" onclick="playerAct('guard')">🛡 Guard<small>Halve the next blow.</small></button>
+      <button class="act" id="btnPotion" onclick="playerAct('potion')">🧪 Salve<small id="potionSub">Restore 25 HP.</small></button>
+    </div>
+  </section>
+
+  <!-- INTERLUDE (loot / story) -->
+  <section class="screen center" id="interludeScreen">
+    <div class="loot" id="interludeIcon">🎒</div>
+    <div class="chapter-kicker" id="interludeKicker">Spoils</div>
+    <h2 id="interludeTitle">A fallen pack</h2>
+    <div class="story" id="interludeText"></div>
+    <button class="btn" id="interludeBtn" onclick="advance()">Press On</button>
+  </section>
+
+  <!-- VICTORY -->
+  <section class="screen center" id="victoryScreen">
+    <div class="chapter-kicker">The ember returns</div>
+    <h1>DAWN<span class="flame">FALL</span></h1>
+    <div class="tagline">The Ashen King crumbles to cinder. Warmth crawls back over the hills.</div>
+    <div class="stats">
+      <div class="stat"><b id="statTime">—</b><span>Time</span></div>
+      <div class="stat"><b id="statTurns">—</b><span>Turns</span></div>
+      <div class="stat"><b id="statHp">—</b><span>HP left</span></div>
+    </div>
+    <button class="btn" onclick="startGame()">Play Again</button>
+  </section>
+
+  <!-- DEFEAT -->
+  <section class="screen center" id="deathScreen">
+    <div class="chapter-kicker">…but not out</div>
+    <h1 class="dead-glow" style="color:#c0392b;text-shadow:0 0 24px rgba(192,57,43,.5)">YOU FELL</h1>
+    <div class="story" id="deathText">The dark takes you. Somewhere, the ember gutters.<br><br><em style="color:var(--ember-hot);font-style:normal">Somewhere else, it does not.</em></div>
+    <button class="btn" onclick="retryFight()">Rise Again</button>
+    <button class="btn ghost" onclick="showScreen('titleScreen');">Back to the Start</button>
+  </section>
+
+</div>
+
+<script>
+/* ============================== DATA ============================== */
+const ENEMIES = {
+  wolf:   {name:'Wild Wolf',        icon:'🐺', hp:24, atk:[4,7],
+           flavor:['Lungs froth. It circles.','Its hackles catch the dim light.','It lunges from the ferns.']},
+  bandit: {name:'Thorn Bandit',     icon:'🗡️', hp:32, atk:[5,8],
+           flavor:['"Wallet, boots, teeth," it says.','It flicks a throwing knife.','It grins and comes for you.']},
+  bat:    {name:'Hollow Bat Swarm', icon:'🦇', hp:28, atk:[3,6],
+           flavor:['A thousand leathery wings.','They shriek and dive.','The swarm closes in.'], double:true},
+  golem:  {name:'Stone Golem',      icon:'🗿', hp:50, atk:[7,11],
+           flavor:['Moss cracks across its shoulders.','It heaves a granite fist.','The ground trembles.']},
+  guard:  {name:'Ashen Guard',      icon:'💂', hp:42, atk:[6,10],
+           flavor:['Cinder-smoke pours from its visor.','It levels a black spear.','It does not step aside.']},
+  king:   {name:'The Ashen King',   icon:'👑', hp:95, atk:[7,12],
+           flavor:['Cold ash rolls off his crown.','His eyes are two coals.','The throne room holds its breath.'],
+           boss:true, surgeEvery:3, surge:[14,18]}
+};
+
+const ROUTE = [
+  {type:'fight', enemy:'wolf',   chapter:'Chapter I — The Whispering Woods'},
+  {type:'loot',  icon:'🎒', title:'A Fallen Pack',
+   text:'A bandit\'s satchel, abandoned or taken. Inside: one ember-salve, and a note that reads <em>"the woods were the easy part."</em>',
+   effect:{potions:1}},
+  {type:'fight', enemy:'bandit', chapter:'Chapter I — The Whispering Woods'},
+  {type:'story', icon:'🕳️', kicker:'Chapter II', title:'The Hollow Deep',
+   text:'The tree line falls away. A cave breathes warm, stale air out of the hillside — the only warm air left in the world.',
+   next:'fight:bat', chapter:'Chapter II — The Hollow Deep'},
+  {type:'fight', enemy:'bat',    chapter:'Chapter II — The Hollow Deep'},
+  {type:'fight', enemy:'golem',  chapter:'Chapter II — The Hollow Deep'},
+  {type:'loot',  icon:'⛲', title:'The Ember Spring',
+   text:'A spring of lukewarm rust-red water. You drink. It tastes like struck matches and old bread, and it knits your wounds shut. +1 salve.',
+   effect:{potions:1, heal:15}},
+  {type:'story', icon:'🏰', kicker:'Chapter III', title:'The Black Citadel',
+   text:'The gates hang open. They never bother to close them anymore. Level after level, ash-smoke stairs climb to a throne room that glows faintly orange, like a swallowed sun.',
+   next:'fight:guard', chapter:'Chapter III — The Black Citadel'},
+  {type:'fight', enemy:'guard',  chapter:'Chapter III — The Black Citadel'},
+  {type:'story', icon:'👑', kicker:'The Throne Room', title:'The Ashen King',
+   text:'He sits very still on a chair of fused swords, an ember the size of a heart burning behind his ribs. <em>"One more walk,"</em> he says, <em>"and it was never far."</em>',
+   next:'fight:king', chapter:'The Throne Room', bossIntro:true},
+  {type:'fight', enemy:'king',   chapter:'The Throne Room'},
+  {type:'end'}
+];
+
+/* level-ups fire after route index N (the step just completed) */
+const LEVEL_AFTER = {2:{hp:12, atk:2}, 8:{hp:12, atk:2}};
+
+/* ============================== STATE ============================== */
+let S = null;
+let routePos = 0;
+
+function newState(){
+  return {
+    hp:60, maxHp:60, atk:10, potions:2, lvl:1,
+    guard:false, powerCd:0, turn:1, totalTurns:0,
+    busy:false, foeTurns:0,
+    enemy:null, start:Date.now()
+  };
+}
+
+/* ============================== HELPERS ============================== */
+const $ = id => document.getElementById(id);
+const rand = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function log(msg, cls='you'){
+  const p = document.createElement('p');
+  p.className = cls;
+  p.innerHTML = msg;
+  const box = $('log');
+  box.appendChild(p);
+  box.scrollTop = box.scrollHeight;
+}
+
+function floatText(txt, cls){
+  const el = document.createElement('span');
+  el.className = 'dmg-float ' + cls;
+  el.textContent = txt;
+  el.style.marginLeft = rand(-34,34) + 'px';
+  $('spriteWrap').appendChild(el);
+  setTimeout(()=>el.remove(), 1050);
+}
+
+function hurtAnim(){
+  const sp = $('sprite');
+  sp.classList.remove('hurt');
+  void sp.offsetWidth;
+  sp.classList.add('hurt');
+}
+
+function setBusy(b){
+  S.busy = b;
+  $('actions').classList.toggle('busy', b);
+  if(!b) refreshButtons();
+}
+
+/* ============================== UI SYNC ============================== */
+function refreshBars(){
+  const e = S.enemy;
+  $('eBarFill').style.width = clamp(e.hp/e.maxHp*100,0,100) + '%';
+  $('eHpText').textContent = Math.max(0,e.hp) + ' / ' + e.maxHp;
+  $('pBarFill').style.width = clamp(S.hp/S.maxHp*100,0,100) + '%';
+  $('hpText').textContent = S.hp + ' / ' + S.maxHp;
+  $('pBar').classList.toggle('low', S.hp/S.maxHp < .3);
+  $('eBar').classList.toggle('low', e.hp/e.maxHp < .3);
+  $('potionCount').textContent = '×' + S.potions;
+  $('lvlLabel').textContent = '— Lv ' + S.lvl;
+  $('turnLabel').textContent = 'Turn ' + S.turn;
+}
+
+function refreshButtons(){
+  $('btnPower').querySelector('.cd')?.remove();
+  if(S.powerCd > 0){
+    $('btnPower').disabled = true;
+    $('powerSub').textContent = 'Rekindling…';
+    const cd = document.createElement('span');
+    cd.className = 'cd';
+    cd.textContent = S.powerCd;
+    $('btnPower').appendChild(cd);
+  } else {
+    $('btnPower').disabled = false;
+    $('powerSub').textContent = 'A burning slash.';
+  }
+  $('btnPotion').disabled = S.potions <= 0;
+  $('potionSub').textContent = S.potions > 0 ? 'Restore 25 HP.' : 'None left.';
+}
+
+/* ============================== FLOW ============================== */
+function startGame(){
+  S = newState();
+  routePos = 0;
+  showScreen('combatScreen'); // flash combat frame first so layout is warm
+  $('log').innerHTML = '';
+  runStep();
+}
+
+function runStep(){
+  const step = ROUTE[routePos];
+  if(step.type === 'fight')      startFight(step);
+  else if(step.type === 'loot' || step.type === 'story') showInterlude(step);
+  else if(step.type === 'end')   showVictory();
+}
+
+function advance(){
+  routePos++;
+  // level-up check based on the step just completed
+  const lv = LEVEL_AFTER[routePos-1];
+  if(lv){
+    S.lvl++; S.maxHp += lv.hp; S.hp = Math.min(S.maxHp, S.hp + lv.hp); S.atk += lv.atk;
+    S.hp = Math.min(S.maxHp, S.hp);
+  }
+  runStep();
+}
+
+function startFight(step){
+  const def = ENEMIES[step.enemy];
+  S.enemy = {...def, hp:def.hp, maxHp:def.hp};
+  S.turn = 1; S.foeTurns = 0; S.guard = false; S.powerCd = Math.max(0,S.powerCd);
+  $('chapterLabel').textContent = step.chapter;
+  $('enemyName').textContent = def.name;
+  $('sprite').textContent = def.icon;
+  $('log').innerHTML = '';
+  showScreen('combatScreen');
+  refreshBars(); refreshButtons();
+  log(def.boss
+    ? '👑 <b>The Ashen King</b> rises from the throne of swords.'
+    : 'A ' + def.name + ' bars the way!', 'sys');
+  if(def.boss) floatText('⚔', 'info');
+  setBusy(false);
+}
+
+function showInterlude(step){
+  showScreen('interludeScreen');
+  $('interludeIcon').textContent = step.icon;
+  $('interludeKicker').textContent = step.kicker || 'Spoils';
+  $('interludeTitle').textContent = step.title;
+  $('interludeText').innerHTML = step.text;
+  $('interludeBtn').textContent = step.next && step.next.startsWith('fight:king')
+    ? 'Enter the Throne Room' : 'Press On';
+  // apply loot effect when leaving the interlude
+  if(step.effect){
+    if(step.effect.potions) S.potions += step.effect.potions;
+    if(step.effect.heal){
+      const before = S.hp;
+      S.hp = Math.min(S.maxHp, S.hp + step.effect.heal);
+    }
+  }
+  S._pendingNext = step.next || null;
+}
+
+/* ============================== COMBAT ============================== */
+function playerAct(kind){
+  if(S.busy) return;
+  const e = S.enemy;
+  let acted = true;
+
+  if(kind === 'strike'){
+    dealToEnemy(rand(S.atk-2, S.atk+2), 'strike');
+  }
+  else if(kind === 'power'){
+    if(S.powerCd > 0) return;
+    const dmg = Math.round(rand(S.atk-2,S.atk+2) * 2.2);
+    dealToEnemy(dmg, 'power');
+    S.powerCd = 3;
+  }
+  else if(kind === 'guard'){
+    S.guard = true;
+    log('🛡 You set your feet and raise your guard.', 'you');
+    floatText('🛡', 'info');
+  }
+  else if(kind === 'potion'){
+    if(S.potions <= 0) return;
+    S.potions--;
+    const before = S.hp;
+    S.hp = Math.min(S.maxHp, S.hp + 25);
+    log('🧪 You drink the ember-salve. <b>+' + (S.hp-before) + ' HP</b>.', 'you');
+    floatText('+' + (S.hp-before), 'heal');
+  }
+
+  if(S.powerCd > 0 && kind !== 'power') S.powerCd--;
+  refreshBars(); refreshButtons();
+
+  if(e.hp <= 0){ winFight(); return; }
+  setBusy(true);
+  setTimeout(enemyTurn, 700);
+}
+
+function dealToEnemy(dmg, kind){
+  const e = S.enemy;
+  let crit = Math.random() < .12;
+  if(crit) dmg = Math.round(dmg * 1.6);
+  // golem hardening soaks 3
+  if(e.hardened && e.hardened > 0){ dmg = Math.max(1, dmg - 3); e.hardened--; }
+  e.hp -= dmg;
+  hurtAnim();
+  floatText((crit?'✦':'') + dmg, crit ? 'crit' : 'dealt');
+  const verb = kind === 'power' ? '🔥 Ember Cut tears for <b>' + dmg + '</b>'
+             : '⚔ You strike for <b>' + dmg + '</b>' + (crit ? ' — <b>a critical!</b>' : '.');
+  log(verb, 'you');
+}
+
+function winFight(){
+  const e = S.enemy;
+  const wasBoss = e.boss;
+  log('💀 The ' + e.name + (wasBoss ? ' collapses into a heap of cold cinders.' : ' falls!'), 'big');
+  hurtAnim();
+  setBusy(true);
+  setTimeout(()=>{
+    routePos++;
+    if(wasBoss){ showVictory(); }
+    else runStep();
+  }, 1100);
+}
+
+function enemyTurn(){
+  S.totalTurns++;
+  S.foeTurns++;
+  S.turn++;
+  const e = S.enemy;
+  const surge = e.boss && S.foeTurns % e.surgeEvery === 0;
+
+  // golem hardens once, below 55% health
+  if(!e.boss && !e.double && !e._hardUsed && e.hp <= e.maxHp*.55 && Math.random() < .6){
+    e._hardUsed = true; e.hardened = 2;
+    log('🗿 The golem\'s mossy hide <b>hardens</b> — your next blows deal −3.', 'foe');
+    floatText('🛡', 'info');
+    finishFoeTurn();
+    return;
+  }
+
+  // bat swarm sometimes strikes twice
+  if(!surge && e.double && Math.random() < .3){
+    log('🦇 The swarm rakes you — <b>twice!</b>', 'foe');
+    enemyHit(Math.round(rand(e.atk[0],e.atk[1])*.65), 'Wing and tooth:');
+    if(S.hp > 0) setTimeout(()=>enemyHit(Math.round(rand(e.atk[0],e.atk[1])*.65), '…and again:'), 600);
+    setTimeout(finishFoeTurn, 1150);
+    return;
+  }
+
+  if(surge){
+    log('👑 <b>The Ashen King draws breath — cinders swirl!</b>', 'foe');
+    setTimeout(()=>enemyHit(rand(e.surge[0],e.surge[1]), '🔥 <b>CINDER SURGE</b> engulfs the room.'), 600);
+    setTimeout(finishFoeTurn, 1150);
+  } else {
+    enemyHit(rand(e.atk[0],e.atk[1]), pick(e.flavor));
+    finishFoeTurn();
+  }
+}
+
+function enemyHit(dmg, note){
+  let guarded = false;
+  if(S.guard){ dmg = Math.ceil(dmg/2); S.guard = false; guarded = true; }
+  S.hp = Math.max(0, S.hp - dmg);
+  floatText('−' + dmg, 'taken');
+  $('pBar').animate(
+    [{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],
+    {duration:300}
+  );
+  log((note ? note + ' ' : 'It strikes —') + '<b>−' + dmg + '</b>' + (guarded ? ' <i>(guarded)</i>' : ''), 'foe');
+  refreshBars();
+}
+
+function finishFoeTurn(){
+  if(S.hp <= 0){
+    log('💀 Your knees go.', 'big');
+    setTimeout(()=>showScreen('deathScreen'), 800);
+    return;
+  }
+  refreshBars(); refreshButtons();
+  setBusy(false);
+}
+
+function retryFight(){
+  S.hp = S.maxHp;
+  S.potions = Math.max(S.potions, 1);
+  S.guard = false;
+  S.powerCd = 0;
+  startFight(ROUTE[routePos]);
+  log('<i>You rise. The ember has not spent you yet.</i>', 'sys');
+}
+
+/* ============================== END ============================== */
+function showVictory(){
+  showScreen('victoryScreen');
+  const secs = Math.round((Date.now() - S.start)/1000);
+  const m = Math.floor(secs/60), s = secs%60;
+  $('statTime').textContent = m + ':' + String(s).padStart(2,'0');
+  $('statTurns').textContent = S.totalTurns + (S.totalTurns===1?' turn':' turns');
+  $('statHp').textContent = S.hp + ' / ' + S.maxHp;
+}
+</script>
+</body>
+</html>
