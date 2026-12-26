@@ -1,0 +1,12 @@
+// chapter 8 without a browser, played by test/bot.js with its route: node test/ch8.js [solo|duo]. Then every save made on the way is opened again, and the fight from each of its checkpoints.
+const assert=require('assert'),fs=require('fs');const cv=()=>({width:1,height:1,style:{},getContext:()=>new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createImageData'||k==='getImageData'?(a,b,c=1,d=1)=>({data:new Uint8ClampedArray(4*Math.max(a,1)*Math.max(b,1))}):()=>({}),set:(t,k,v)=>(t[k]=v,true)})});
+global.ImageData=class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4)}};global.document={createElement:cv,getElementById:cv,addEventListener(){}};global.window=global;global.addEventListener=()=>{};global.PRESENT=()=>{};
+const files=[...fs.readFileSync(__dirname+'/../src/ORDER.txt','utf8').split(/\s+/).filter(f=>/^src\/.*js$/.test(f)&&!/\/(core|audio|songs|ui|net|vendor_peer|boot|render)\./.test(f)&&fs.existsSync(__dirname+'/../'+f)),'test/bot.js','test/routes/ch8.js'];
+const E=require('./env')(files,'TENTH,waits');const{G,AREAS,FOES,FILMS,TENTH,step,openArea,newSave}=E,two=process.argv[2]!=='solo';
+AREAS.highwater={w:480,h:270,ch:9,spawns:{start:[100,200]}};
+(async()=>{for(const[k,s]of[['loom_seen',15],['weaver_speaks',38],['tenth_night',15],['after_storm',20]])assert(FILMS[k].title&&Math.abs(FILMS[k].dur-s)<4,k+' '+FILMS[k].dur);
+ const r=await PLAYER.run('ch8',null,{two,cold:1});assert.equal(r.out,'ok',r.out+' '+r.where);assert.deepEqual(r.errs,[]);assert.equal(r.knots,1);assert.equal(r.falls,0);for(const f of['l8_spool','l8_cloth','l8_m3','l8_done'])assert(r.flags[f],f);
+ const w=Object.values(r.areas).flatMap(a=>Object.values(a)).reduce((a,b)=>a+b,0);console.log(two?'duo':'solo',(w/60).toFixed(1),'min,',r.lines,'lines,',r.snaps.length,'saves, films',r.films.join());
+ const P=PLAYER;for(const j of r.snaps){const s=JSON.parse(j);P.reset({two,noSnaps:1});G.save={...newSave(),...s};G.test=1;openArea(s.area,s.at);for(let k=0;k<300;k++)await P.tick();assert.equal(G.heroes.length,2);assert.deepEqual(P.R.errs,[],s.area+'@'+s.at)}
+ TENTH.AT.forEach((at,i)=>{G.save={...newSave(),...JSON.parse(r.snaps[r.snaps.length-1])};delete G.save.flags.l8_done;G.save.flags.l8_film=1;P.reset({two,noSnaps:1});openArea('loom_arena',G.save.at=at);for(let k=0;k<3;k++)step();assert.equal(TENTH.boss().phase,i+1,at)});
+ console.log('ch8 ok');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,13 @@
+// Chapter 9 route, after test/ch9.js: ties the thread round the post when enough people were helped, otherwise lets go. Ends at the title.
+{const H=i=>G.heroes[i],has=k=>!!G.save.flags[k],hold=(B,i,x,y)=>{if(H(i).brace&&hypot(H(i).x-x,H(i).y-y)<14||B.move(i,x,y,i?12:6))B.pads[i]={x:0,y:0,thread:1}};
+// stand: h0 at a, h1 at b, both holding (alone, the partner judges for itself)
+const pair=(a,b)=>B=>()=>{hold(B,0,...a);if(B.two)hold(B,1,...b)};
+const cross=c=>({done:c.go,lim:120,solve:async B=>{await B.go(c.a-30,220);if(B.two)await B.until(()=>H(0).x>c.b+6,()=>{B.move(1,c.a-14,221,5);if(abs(H(0).y-220)<3||H(0).x>c.a-10){B.pads[0]={x:1,y:clamp((220-H(0).y)/8,-1,1)}}else B.move(0,c.a-22,220,2)},'plank',30);else await B.go(c.b+14,220);await B.until(()=>has(c.go),pair([c.b+14,220],[c.a-14,221])(B),c.id,90)}});
+const lamps={done:'h9_lamps',lim:90,solve:B=>B.until(()=>has('h9_lamps'),()=>{const i=CH9.lampN(),L=CH9.LX;if(i<5)pair([L[i+1],216],[L[i],216])(B)()},'lamps',90)};
+const boat={done:'h9_boat',lim:60,solve:async B=>{await B.go(CH9.BO.x-20,228);await B.until(()=>has('h9_boat'),()=>{const b=CH9.M.b,u=b?b.t%CH9.PULL:0,t=u>.05&&u<.4?1:0;for(const i of[0,B.two?1:0]){if(hypot(H(i).x-CH9.BO.x,H(i).y-228)>50)B.move(i,CH9.BO.x+(i?20:-20),228);else B.pads[i]={x:0,y:0,thread:t}}},'boat',50)}};
+const end={done:'h9_ending',lim:90,solve:async B=>{const P=CH9.PO,E=window.ENDING;if(E==='holdon'){await B.until(()=>has('h9_ending'),()=>{if(B.two)pair([P.x-150,238],[P.x-126,240])(B)();else if(hypot(H(0).x-H(1).x,H(0).y-H(1).y)>28)B.move(0,H(1).x,H(1).y,20);else B.pads[0]={x:0,y:0,thread:1}},'close',50);return}if(E==='letgo'||!CH9.enough()){await B.until(()=>has('h9_ending'),pair([P.x-200,238],[P.x-60,238])(B),'far apart',50);return}
+ for(const[x,y]of[[-20,24],[26,24],[34,0],[26,-18],[-10,-20]])await B.until(()=>hypot(H(0).x-P.x-x,H(0).y-P.y-y)<9,()=>{B.pads[1]={x:0,y:0};B.move(0,P.x+x,P.y+y,5)},'round the post',20);await B.until(()=>has('h9_ending'),()=>{B.pads[0]={x:0,y:0,thread:1};if(B.two)B.pads[1]={x:0,y:0,thread:1}},'tie',30)}};
+const still={wait:()=>false,lim:60},cr={};for(let i=0;i<7;i++)cr['credits_'+i]=[{lim:60,solve:B=>B.until(()=>G.area!=='credits_'+i||G.mode==='title',null,'credits',60)}];
+ROUTES.ch9={from:'highwater',to:null,end:()=>G.mode==='title'||has('h9_again'),areas:{...cr,
+ highwater:[{wait:'h9_in'},{go:[600,222]},{wait:'h9_see'},cross(CH9.CROSS[0]),{go:[890,222]},{wait:'h9_dark'},lamps,cross(CH9.CROSS[1]),{go:[1950,222]},{wait:'h9_cap'},{use:[2070,226],done:'h9_bowls',side:1},boat,{go:[2490,226]},{wait:'h9_fight'},{exit:[2872,226]}],
+ highwater_end:[{go:[782,226]},{wait:'h9_told'},end,{lim:200,solve:B=>B.until(()=>G.area!=='highwater_end',null,'the film',200)}]}}}

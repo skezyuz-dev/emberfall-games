@@ -2,7 +2,7 @@
 
 The games are MIT licensed (see LICENSE). They include or load the parts below, each under its own licence.
 
-- Skyfall and Don't Drop the Sun have PeerJS 1.5.5 built in, with the packages it bundles.
+- Skyfall, Don't Drop the Sun and Nine Knots have PeerJS 1.5.5 built in, with the packages it bundles.
 - The RPG loads PeerJS 1.5.4 from unpkg.com, checked against a fixed hash, only when co-op is used.
 - Skyfall has the fonts Jersey 15 and Jacquard 24 built in.
 - The RPG and two of the classics load fonts from Google Fonts: Press Start 2P, VT323 and Cinzel, all under the SIL Open Font License 1.1. They are not copied into this repository.

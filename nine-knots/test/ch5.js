@@ -1,0 +1,49 @@
+// plays all of chapter 5 with bots, no browser: node test/ch5.js [solo|duo] [plain] [resume] [-v] . Prints how long each area takes at reading and walking speed.
+// plain = nobody was helped in chapter 1. resume = every save made on the way is loaded in a fresh game and played to the end.
+const assert=require('assert'),fs=require('fs');const{max,min,hypot}=Math;
+const cv=()=>({width:1,height:1,style:{},getContext:()=>new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createImageData'||k==='getImageData'?(a,b,c=1,d=1)=>({data:new Uint8ClampedArray(4*max(a,1)*max(b,1))}):()=>({}),set:(t,k,v)=>(t[k]=v,true)})});
+global.ImageData=class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4)}};
+global.document={createElement:cv,getElementById:cv,addEventListener(){}};global.window=global;global.addEventListener=()=>{};
+const files=['cine','foes','combat','bosses','play','kit','films1','ch1_art','ch1','films5','ch5'].map(f=>'src/'+f+'.js').filter(f=>fs.existsSync(__dirname+'/../'+f));
+const{G,BOT,step,AI,AREAS,MOD,newSave,openArea,foes,CH5}=require('./env')(files,'CH5');
+const arg=a=>process.argv.includes(a),mode=arg('solo')?'solo':'duo',log=arg('-v'),has=k=>!!G.save.flags[k],now=()=>G.frame/60,goal=[null,null],spent={},snaps={},falls={down:0,hits:0};
+let cur=null,t0=0,lines=0,run0=0,run1=0;const sf=(process.argv.find(a=>/^save=/.test(a))||'').slice(5);
+MOD.event.push((k,a)=>{if(k==='area'){const n=now();if(cur)spent[cur]=(spent[cur]||0)+n-t0;cur=a[0];t0=n;if(cur==='saltwick_pier'&&!run0)run0=n;if(log)console.log('  area',a.join('@'),n|0)}if(k==='saved'){const n=G.save.area+'@'+G.save.at+'+'+Object.keys(G.save.flags).filter(f=>/^s5/.test(f)).pop();if(!snaps[n])snaps[n]=JSON.stringify(G.save);if(G.save.flags.s5_fell&&!run1)run1=now()}if(k==='say'){lines++;if(log)console.log('     ',typeof a[0]==='object'?a[0].name:a[0],':',a[1])}if(k==='down'){falls.down++;if(log)console.log('  DOWN',a)}if(k==='film'&&log)console.log('  film',a[0],now()|0)});
+const drive=i=>p=>{p.x=p.y=0;for(const a of['strike','dodge','thread','act'])p[a]=0;const h=G.heroes[i],o=G.heroes[1-i];if(!h)return;
+ if(G.dlg){const d=G.dlg,n=d.text.length;if(i===0&&d.t>n/42+.5+n/28&&G.frame%8===0)p.act=1;return}
+ if(G.busy)return;
+ if(foes().length){p.hit=p.hit||{};for(const a in p.hit)p.hit[a]=0;AI.think(h,o,p,1/60);for(const a of['strike','dodge'])if(p.hit[a])p[a]=1;const f=foes()[0];if(i===0&&(G.frame%400>250||hypot(p.x,p.y)<.05&&!p.strike&&G.frame%200>120)){p.thread=0;const d=hypot(f.x-h.x,f.y-h.y);if(d>26){p.x=(f.x-h.x)/d;p.y=(f.y-h.y)/d}else p.strike=G.frame%20<3?1:0}return}
+ const g=goal[i];if(!g)return;if(g.ai){p.hit=p.hit||{};p.hit.strike=0;G.A.ai(h,o,p,1/60);if(p.hit.strike)p.strike=1;return}if(g.f)return g.f(p,h,o);
+ const d=hypot(g.x-h.x,g.y-h.y);if(d>4){const k=min(1,d/10);p.x=(g.x-h.x)/d*k;p.y=(g.y-h.y)/d*k}if(g.act&&d<9&&G.frame%30===0)p.act=1};
+BOT[0]=drive(0);BOT[1]=mode==='duo'?drive(1):null;G.test=0;G.mode='play';G.players=mode==='duo'?2:1;
+const tick=async()=>{step();if(process.env.TR&&G.frame%30===0)console.log('t',now()|0,G.heroes.map(h=>[h.x|0,h.y|0,h.st,h.hp|0]).join(' '),'len',G.thread.len|0,'f',CH5.M.f|0,'hl',CH5.M.hl);for(let i=0;i<6;i++)await null;if(G.err)throw G.err};
+const calm=()=>!G.busy&&!foes().length;
+const until=async(f,lim,what)=>{let q=0;while(!f()){await tick();if(calm())q+=1/60;if(q>lim)throw Error('stuck: '+what+' in '+G.area+' '+JSON.stringify(G.heroes.map(h=>[h.x|0,h.y|0,h.st,h.hp]))+' len '+(G.thread.len|0)+' f '+(CH5.M.f|0)+' flags '+Object.keys(G.save.flags).filter(f=>/^s5/.test(f)))}};
+const to=async(x,y,o={})=>{const A=G.area;goal[0]={x,y,...o};goal[1]=A==='saltwick_pier'?{ai:1}:{x:x-22,y:min(y+4,254)};await until(()=>o.when?o.when():G.area!==A||calm()&&hypot(G.heroes[0].x-x,G.heroes[0].y-y)<9,o.lim||30,'to '+x+','+y)};
+const use=async(x,y,f)=>{for(let k=0;k<4&&!has(f);k++){await to(x,y,{act:1,when:()=>has(f)||G.busy>0});goal[0]=goal[1]=null;await until(calm,30,'use '+f)}assert(has(f),f)};
+const P={
+ async saltwick_return(){const plain=!has('helped_pim');if(!has('s5_edge')){await until(calm,20,'arrive');if(!has('s5_cap'))await to(200,236,{when:()=>has('s5_cap')&&calm()});if(!has('s5_wall'))await use(268,212,'s5_wall');if(!has('s5_pim'))await use(plain?372:354,plain?250:240,'s5_pim');if(!has('s5_seller')){await to(440,242);await use(478,218,'s5_seller')}if(!has('s5_tobb'))await use(502,240,'s5_tobb');if(!has('s5_line')){await to(590,236);await to(752,212,{act:1,when:()=>G.busy>0});await until(calm,30,'marks');await to(850,240);}await to(948,244,{when:()=>G.area!=='saltwick_return'||has('s5_edge')&&calm(),lim:60})}
+  if(G.area==='saltwick_return')await to(626,222,{act:1,when:()=>G.area!=='saltwick_return'})},
+ async saltwick_attic(){for(const need of['s5_wool'])await until(()=>has(need)&&calm()||has('s5_granny'),30,need);if(!has('s5_granny')){goal[1]=mode==='duo'?{ai:1}:null;let hold=0;goal[0]={f:(p,h,o)=>{if(Math.abs(h.x-o.x)>52||hold){hold=1;p.thread=1;if(G.thread.len<50)hold=0}else p.x=h.x<o.x?-1:1}};await until(()=>has('s5_granny'),60,'wool')}goal[0]=goal[1]=null;await until(()=>has('s5_cut')&&calm(),30,'after');await use(308,164,'s5_name').catch(()=>{});await to(338,166,{act:1,when:()=>G.area!=='saltwick_attic'})},
+ async saltwick_pier(){const M=()=>CH5.M,x=()=>G.heroes[0].x,go=async(...p)=>{for(const[a,b]of p)if(x()<a-4)await to(a,b)};goal[1]={ai:1};
+  if(!has('s5_stop')){if(!has('s5_fell')){await until(calm,10,'start');await go([258,246],[352,246],[404,208],[492,208],[526,246],[600,246]);if(!M().done.g1){goal[0]={x:672,y:214};await until(()=>M().done.g1,20,'saw')}
+   await go([700,230],[876,206],[974,206],[1022,250],[1112,250],[1160,208],[1252,208]);if(!M().done.g2){goal[0]={f:(p,h,o)=>{const d=hypot(1328-h.x,206-h.y);if(d>6&&!h.brace){p.x=(1328-h.x)/d;p.y=(206-h.y)/d}else p.thread=1}};await until(()=>M().done.g2,30,'lower')}
+   await go([1360,230],[1510,240],[1570,250],[1664,250],[1712,208],[1816,208],[1828,252],[1914,252]);if(!M().done.g3){let k=0;goal[0]={f:(p,h,o)=>{if(h.st==='sling')return;if(h.x>2100){p.thread=1;if(o.st==='brace'&&++k%70<4)p.strike=1;return}const d=hypot(1986-h.x,228-h.y);if(o.x>2100){if(d>8){p.x=(1986-h.x)/d;p.y=(228-h.y)/d}else{p.thread=1;if(++k%70<4)p.strike=1}return}if(d>8&&!h.brace){p.x=(1986-h.x)/d;p.y=(228-h.y)/d;return}if(G.thread.len>52||h.brace){p.thread=1;p.x=.9;if(++k%60<4)p.strike=1}}};await until(()=>M().done.g3,40,'sling')}
+   await go([2150,204],[2184,204]);if(x()<2890&&G.heroes[1].y<228)await until(()=>G.heroes[1].y>232,10,'lanes');await go([2892,204],[2950,208],[2984,208]);const T=CH5.TILES;for(let i=0;i<13;i++){const X=2990+i*50+10,q=T.find(q=>q.x===2990+i*50);if(x()<X+30)await to(X,q&&q.y<200?249:q?208:G.heroes[0].y);}
+   if(!M().done.hg){goal[0]={x:3720,y:226};await until(()=>M().hang>=0,20,'the drop');goal[0]={f:p=>{p.thread=1}};await until(()=>M().done.hg&&calm(),20,'hold')}
+   await go([3730,208],[3800,208],[3900,230]);if(!M().done.g4){goal[0]={f:(p,h)=>{const d=4000+M().rx-h.x;if(h.brace||Math.abs(d)<5&&h.x>3988)p.thread=1;else{p.x=Math.sign(d)*min(1,Math.abs(d)/10);p.y=(234-h.y)/20}}};await until(()=>M().done.g4,40,'raft')}
+   await go([4400,250],[4510,250],[4552,206],[4636,206]);for(let i=0;i<9;i++){const X=4690+i*50,q=T.find(q=>q.x===4680+i*50);if(x()<X+20)await to(X,q&&q.y<200?249:q?208:G.heroes[0].y)}
+   // a board that goes from under somebody must not hold them there
+   {const h=G.heroes[1],i=T.findIndex(q=>q.x===4830);h.x=T[i].x+25;h.y=T[i].y>200?250:206;G.heroes[0].x=h.x;G.heroes[0].y=T[i].y>200?206:250;M().safe[1]=[h.x,h.y];M().tile[i]=2;const hp=h.hp;await tick();await tick();assert(h.hp>=hp-6.1&&Math.abs(h.y-(T[i].y>200?206:251))<9,'out of the hole '+[h.x,h.y,h.hp,hp]);G.heroes.forEach((q,j)=>{q.x=5090+j*24;q.y=230;M().safe[j]=[q.x,q.y]})}
+   await to(3780+CH5.E,230,{when:()=>has('s5_fell')})}
+   await until(()=>M().tie>0||has('s5_stop'),30,'quiet');goal[1]={ai:1};goal[0]={f:(p,h,o)=>{if(Math.abs(h.x-o.x)>52||h.brace)p.thread=1;else p.x=h.x<o.x?-1:1}};await until(()=>has('s5_stop')&&calm(),30,'tie')}
+  goal[1]={ai:1};await to(4330+CH5.E,214,{act:1,when:()=>G.busy>0});await until(calm,20,'look');await to(4470+CH5.E,240);await to(4481+CH5.E,240,{act:1,when:()=>G.area!=='saltwick_pier'})}};
+AREAS.quilt_gate={w:480,h:270,paint(){}};
+(async()=>{G.save=newSave();
+ if(sf)G.save={...G.save,...JSON.parse(fs.readFileSync(sf,'utf8'))};else{G.save.knots=5;for(const f of['q_parcel','granny_done','knot1',...(arg('plain')?[]:['helped_pim','helped_tobb','helped_captain','kept_bowls'])])G.save.flags[f]=1}
+ openArea(sf?G.save.area:'saltwick_return',sf?G.save.at:'start');await tick();
+ let n=0;while(G.area!=='quilt_gate'){const h=G.heroes,a=G.area;try{await P[a]()}catch(e){if(G.heroes!==h&&n++<8){if(log)console.log('  again from',G.save.at);continue}throw e}goal[0]=goal[1]=null}
+ spent[cur]=(spent[cur]||0)+now()-t0;let sum=0;if(!sf){for(const k in spent)if(k!=='quilt_gate'){sum+=spent[k];console.log(k.padEnd(16),(spent[k]/60).toFixed(1),'min')}console.log(mode,'total',(sum/60).toFixed(1),'min, escape',(run1-run0|0)+'s, lines',lines,'downs',falls.down,'restarts',n)}
+ for(const f of['s5_granny','s5_stop','kept_pier'])assert(has(f),f);assert.equal(G.save.knots,5);
+ if(arg('resume')){const os=require('os'),cp=require('child_process'),f=require('path').join(os.tmpdir(),'nk_ch5_'+process.pid+'.json');let ok=0;const L=Object.keys(snaps).filter(n=>/^saltwick/.test(n));for(const n of L){fs.writeFileSync(f,snaps[n]);const r=cp.spawnSync(process.execPath,[__filename,mode,'save='+f],{encoding:'utf8',timeout:60000});if(r.status!==0){process.exitCode=1;console.log('RESUME',n,(r.stdout+r.stderr).slice(0,300))}else ok++}fs.unlinkSync(f);console.log('resumed',ok,'of',L.length)}
+})().catch(e=>{console.error('FAIL',mode,e.message,(e.stack||'').split('\n').slice(1,3).join(''));process.exit(1)});

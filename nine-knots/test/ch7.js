@@ -1,0 +1,28 @@
+// plays all of chapter 7 with bots, no browser: node test/ch7.js [solo|duo] [fromArea] [-v]. Prints how long each area takes at walking speed with a relaxed reader.
+const assert=require('assert'),fs=require('fs');const cv=()=>({width:1,height:1,style:{},getContext:()=>new Proxy({},{get:(t,k)=>k in t?t[k]:k==='createImageData'||k==='getImageData'?(a,b,c=1,d=1)=>({data:new Uint8ClampedArray(4*Math.max(a,1)*Math.max(b,1))}):()=>({}),set:(t,k,v)=>(t[k]=v,true)})});
+global.ImageData=class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4)}};global.document={createElement:cv,getElementById:cv,addEventListener(){}};global.window=global;global.addEventListener=()=>{};
+const files=['src/cine.js','src/foes.js','src/combat.js','src/bosses.js','src/play.js','src/kit.js','src/films1.js','src/ch1_art.js','src/ch1.js','src/films7.js','src/ch7.js'].filter(f=>fs.existsSync(__dirname+'/../'+f));
+const E=require('./env')(files,'CH7,waits');const{G,BOT,step,AI,AREAS,FOES,hypot,newSave,openArea,foes,CH7,waits}=E;
+const mode=process.argv[2]||'duo',from=process.argv.slice(3).find(a=>/sea/.test(a))||'longsea_gate',log=process.argv.includes('-v'),has=k=>!!G.save.flags[k];
+const spent={},films=[],snaps={};let cur=null,t0=0,lines=0,falls=0,goal=[null,null],born=false;const now=()=>G.frame/60;
+E.MOD.event.push((k,a)=>{if(k==='area'){const n=now();if(cur)spent[cur]=(spent[cur]||0)+n-t0;cur=a[0];t0=n;if(log)console.log(n.toFixed(0)+'s',a.join('@'))}if(k==='say'){lines++;if(log)console.log('     ',a[2]&&!a[2].name?'':'',typeof a[0]==='object'?a[0].name||a[0].id:a[0],':',a[1])}if(k==='down')falls++;if(k==='film'){films.push(a[0]);if(log)console.log('  film',a[0])}if(k==='saved'&&!born)snaps[Object.keys(G.save.flags).length+G.save.area+G.save.at]=JSON.stringify(G.save)});
+const drive=i=>p=>{p.x=p.y=0;for(const a of['strike','dodge','thread','act'])p[a]=0;const j=mode==='solo'?G.lead:i,h=G.heroes[j],o=G.heroes[1-j];if(G.dlg){const d=G.dlg,n=d.text.length;if(i===0&&d.t>n/42+.5+n/28&&G.frame%8===0)p.act=1;return}if(!h||G.busy)return;
+ if(G.A.mem){CH7.auto(h,p);return}
+ if(foes().length&&G.lock){for(const a in p.hit)p.hit[a]=0;AI.think(h,o,p,1/60);for(const a of['strike','dodge'])if(p.hit[a])p[a]=1;const f=foes()[0];h.br=p.thread?(h.br||0)+1:Math.max(0,(h.br||0)-1);if(G.frame%240>150){p.thread=0;const d=hypot(f.x-h.x,f.y-h.y);if(d>26){p.x=(f.x-h.x)/d;p.y=(f.y-h.y)/d}else p.strike=G.frame%20<3?1:0}return}
+ const g=goal[i];if(!g)return;const d=hypot(g.x-h.x,g.y-h.y);if(d>4){const k=Math.min(1,d/10);p.x=(g.x-h.x)/d*k;p.y=(g.y-h.y)/d*k}if(g.act&&d<14&&G.frame%30===0)p.act=1;if(g.hold&&d<14)p.thread=1};
+BOT[0]=drive(0);BOT[1]=mode==='duo'?drive(1):null;G.test=0;G.mode='play';G.players=mode==='duo'?2:1;
+const tick=async()=>{step();for(let i=0;i<6;i++)await null;if(G.err)throw G.err};
+const until=async(f,lim,what)=>{const s=now();while(!f()){await tick();if(now()-s>lim)throw Error('stuck: '+what+' in '+G.area+' '+JSON.stringify(G.heroes.map(h=>[h.x|0,h.y|0,h.st,h.hp]))+' foes '+foes().map(f=>[f.k,f.x|0,f.y|0])+' busy '+G.busy+' '+Object.keys(G.save.flags).join())}};
+const calm=()=>!G.busy&&!foes().length&&!G.dlg;
+const to=async(x,y,o={})=>{const A=G.area;goal[0]={x,y,...o};goal[1]={x:x-22,y:y+4,...o,act:0};await until(()=>G.area!==A||(o.when?o.when():calm()&&hypot(G.heroes[0].x-x,G.heroes[0].y-y)<9),o.lim||150,'to '+x+','+y)};
+const wreck=async(area,n)=>{if(has('s7_a'+n))return;const X=CH7.WR[n-1].x;await to(X-60,240);await to(X,222,{act:1,when:()=>G.area!==area});const s=now();await until(()=>G.area===area&&has('s7_a'+n)&&calm(),260,'memory '+n);console.log('   memory',n,(now()-s).toFixed(0)+'s')};
+const P={longsea_gate:[1,2],longsea_wrecks:[3,4],longsea_deep:[5,6],longsea_fire:[7,8]},NEXT={longsea_gate:'longsea_wrecks',longsea_wrecks:'longsea_deep',longsea_deep:'longsea_fire',longsea_fire:'loom_descent'};
+AREAS.loom_descent={w:480,h:270,spawns:{start:[100,200]}};
+const play=async a=>{const w=AREAS[a].w;for(const n of P[a])await wreck(a,n);
+ if(a==='longsea_fire'&&!has('s7_fire')){await to(2000,240);await until(()=>CH7.M.pick&&!G.busy,90,'fire talk');const L=CH7.KEEP();assert(L.length>=5);const s=CH7.spot(1,L.length);await to(CH7.FX-150,CH7.FY+50,{when:()=>hypot(G.heroes[0].x-CH7.FX+150,G.heroes[0].y-CH7.FY-50)<9});goal[0]={x:s[0]+8,y:s[1]+3,hold:1};goal[1]={x:s[0]-12,y:s[1]+3,hold:1};await until(()=>has('s7_fire')&&calm(),40,'choosing');assert.equal(G.save.kept,L[1].id)}
+ await to(w-10,240,{when:()=>G.area!==a,lim:120});await until(()=>G.area===NEXT[a]&&!G.busy||a==='longsea_fire'&&G.area==='loom_descent',30,'next')};
+(async()=>{G.save=newSave();G.save.knots=5;const s0=now();openArea(from,'start');await until(calm,40,'arrive');let a=G.area;while(a!=='loom_descent'){await play(a);a=G.area}
+ const total=now()-s0;spent[cur]=(spent[cur]||0)+now()-t0;const by={};for(const k in spent){const q=/^mem_/.test(k)?'memories':k;by[q]=(by[q]||0)+spent[k]}console.log(mode,Object.entries(by).map(([k,v])=>k+' '+v.toFixed(0)+'s').join(', '));console.log('total',(total/60).toFixed(1),'min,',lines,'lines, falls',falls,', films',films.join());
+ assert.deepEqual(films,['memory7','memory8']);assert.equal(G.save.knots,1);
+ if(process.argv.includes('resume')){born=true;const L=Object.values(snaps);console.log(L.length,'saves');for(const j of L){G.save=JSON.parse(j);waits.length=0;G.busy=0;G.dlg=G.film=G.lock=G.camTo=null;G.fade=0;openArea(G.save.area,G.save.at);for(let k=0;k<400;k++)await tick();assert(G.heroes.length===2&&!G.err)}}
+ console.log('ch7 ok')})().catch(e=>{console.error(e.message.startsWith('stuck')?e.message:e);process.exit(1)});
